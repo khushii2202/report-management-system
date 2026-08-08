@@ -19,6 +19,7 @@ router.post(
 );
 
 router.post("/refresh", asyncHandler(authController.refresh));
+router.post("/switch-tenant", asyncHandler(authController.switchTenant));
 
 router.post(
   "/accept-invite",

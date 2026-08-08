@@ -22,4 +22,13 @@ The platform uses a decoupled, event-driven architecture to handle background fi
                                                        [ Worker (Node.js/BullMQ) ]
 ```
 
+## Multi-Tenant Authentication & Session Management
+
+To support users belonging to multiple tenants with a single identity, the system implements a unified JWT strategy:
+
+1. **Login Resolution**: A user provides just an `email` and `password`. The system queries all accounts with that email, validates the password, and selects a "default" tenant.
+2. **Accessible Tenants**: The backend returns an `accessibleTenants` array which powers the frontend's Tenant Switcher.
+3. **Context Switching**: The `/api/v1/auth/switch-tenant` endpoint accepts a target `tenantId`, verifies access, and issues a fresh Access/Refresh Token pair scoped to the new tenant.
+4. **Header Enforcement**: All requests (except auth and public routes) must include an `X-Tenant-ID` header. A middleware (`tenantMiddleware`) intercepts the request, checks that `req.user.tenantId` matches `X-Tenant-ID`, and enforces the boundary.
+
 See [README.md](./README.md) for detailed tech stack decisions, multi-tenancy strategies, RBAC implementation, and setup instructions.
