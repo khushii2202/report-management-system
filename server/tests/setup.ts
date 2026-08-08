@@ -1,6 +1,5 @@
-import dotenv from "dotenv";
-import path from "path";
+import { loadEnv } from "../src/utils/env";
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+loadEnv();
 
 jest.setTimeout(30000);
