@@ -48,10 +48,6 @@ async function issueTokenPair(user: {
 }
 
 export async function register(input: RegisterInput) {
-  const existingUser = await authRepo.findUserByEmail(input.email);
-  if (existingUser) {
-    throw new CustomError("This email is already registered", 409);
-  }
 
   const slug = await uniqueSlug(input.tenantName, async (candidate) => {
     const tenant = await authRepo.findTenantBySlug(candidate);
@@ -70,15 +66,23 @@ export async function register(input: RegisterInput) {
 
     const tokens = await issueTokenPair(user);
 
+    const allAccounts = await authRepo.findUsersByEmail(input.email);
+    const accessibleTenants = allAccounts.map((u) => ({
+      tenantId: u.tenantId,
+      tenantName: (u as any).tenant.name,
+      role: u.role,
+    }));
+
     return {
-      tenant,
       user: {
         id: user.id,
         email: user.email,
         role: user.role,
+        tenantId: user.tenantId,
       },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
+      accessibleTenants,
     };
   } catch (err: unknown) {
     if (
@@ -94,16 +98,25 @@ export async function register(input: RegisterInput) {
 }
 
 export async function login(input: LoginInput) {
-  const user = await authRepo.findUserByEmail(input.email);
+  const users = await authRepo.findUsersByEmail(input.email);
 
-  if (!user) {
+  if (users.length === 0) {
     throw new CustomError("Invalid credentials", 401);
   }
 
-  const valid = await comparePassword(input.password, user.passwordHash);
-  if (!valid) {
-    throw new CustomError("Invalid email or password", 401);
+  const matchingUsers = [];
+  for (const u of users) {
+    const valid = await comparePassword(input.password, u.passwordHash);
+    if (valid) {
+      matchingUsers.push(u);
+    }
   }
+
+  if (matchingUsers.length === 0) {
+    throw new CustomError("Invalid credentials", 401);
+  }
+
+  const user = matchingUsers[0]; // ordered by createdAt asc by the repo
 
   const tokens = await issueTokenPair({
     id: user.id,
@@ -112,6 +125,12 @@ export async function login(input: LoginInput) {
     role: user.role,
   });
 
+  const accessibleTenants = users.map((u) => ({
+    tenantId: u.tenantId,
+    tenantName: (u as any).tenant.name,
+    role: u.role,
+  }));
+
   return {
     user: {
       id: user.id,
@@ -119,13 +138,10 @@ export async function login(input: LoginInput) {
       role: user.role,
       tenantId: user.tenantId,
     },
-    tenant: {
-      id: user.tenantId,
-      name: user.tenant?.name,
-      slug: user.tenant?.slug,
-    },
+    tenant: (user as any).tenant,
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
+    accessibleTenants,
   };
 }
 
@@ -145,10 +161,21 @@ export async function refresh(refreshToken: string) {
     throw new CustomError("Invalid or expired refresh token", 401);
   }
 
-  await authRepo.deleteRefreshToken(stored.id);
+  try {
+    await authRepo.deleteRefreshToken(stored.id);
+  } catch (err: any) {
+    if (err.code !== "P2025") throw err;
+  }
 
   const user = stored.user;
   const tokens = await issueTokenPair(user);
+
+  const allAccounts = await authRepo.findUsersByEmail(user.email);
+  const accessibleTenants = allAccounts.map((u) => ({
+    tenantId: u.tenantId,
+    tenantName: (u as any).tenant.name,
+    role: u.role,
+  }));
 
   return {
     user: {
@@ -157,13 +184,15 @@ export async function refresh(refreshToken: string) {
       role: user.role,
       tenantId: user.tenantId,
     },
+    tenant: (user as any).tenant,
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
+    accessibleTenants,
   };
 }
 
 export function buildInviteLink(rawToken: string): string {
-  return `${config.clientUrl}/invite?token=${rawToken}`;
+  return `${config.clientUrl}/invite/accept?token=${rawToken}`;
 }
 
 export async function acceptInvite(input: AcceptInviteInput) {
@@ -194,14 +223,52 @@ export async function acceptInvite(input: AcceptInviteInput) {
 
   const tokens = await issueTokenPair(user);
 
+  const allAccounts = await authRepo.findUsersByEmail(invite.email);
+  const accessibleTenants = allAccounts.map((u) => ({
+    tenantId: u.tenantId,
+    tenantName: (u as any).tenant.name,
+    role: u.role,
+  }));
+
   return {
-    tenant: invite.tenant,
     user: {
       id: user.id,
       email: user.email,
       role: user.role,
+      tenantId: user.tenantId,
     },
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
+    accessibleTenants,
+  };
+}
+
+export async function switchTenant(tenantId: string, email: string) {
+  const user = await authRepo.findUserByEmailAndTenant(email, tenantId);
+  
+  if (!user) {
+    throw new CustomError("Access denied to requested tenant", 403);
+  }
+
+  const tokens = await issueTokenPair(user);
+
+  const allAccounts = await authRepo.findUsersByEmail(email);
+  const accessibleTenants = allAccounts.map((u) => ({
+    tenantId: u.tenantId,
+    tenantName: (u as any).tenant.name,
+    role: u.role,
+  }));
+
+  return {
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId,
+    },
+    tenant: (user as any).tenant,
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    accessibleTenants,
   };
 }

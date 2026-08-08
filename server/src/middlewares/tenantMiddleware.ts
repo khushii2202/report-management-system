@@ -11,6 +11,7 @@ const TENANT_EXEMPT_PREFIXES = [
   "/api/v1/auth/login",
   "/api/v1/auth/refresh",
   "/api/v1/auth/accept-invite",
+  "/api/v1/auth/switch-tenant",
 ];
 
 function isTenantExempt(path: string): boolean {

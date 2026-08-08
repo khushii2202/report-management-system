@@ -49,10 +49,27 @@ export async function createTenantWithOwner(input: {
   });
 }
 
-export async function findUserByEmail(email: string) {
-  return prisma.user.findUnique({
+export async function findUsersByEmail(email: string) {
+  return prisma.user.findMany({
     where: {
       email: email.toLowerCase(),
+    },
+    include: {
+      tenant: {
+        select: { id: true, name: true, slug: true },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function findUserByEmailAndTenant(email: string, tenantId: string) {
+  return prisma.user.findUnique({
+    where: {
+      tenantId_email: {
+        email: email.toLowerCase(),
+        tenantId,
+      },
     },
     include: {
       tenant: {
@@ -85,6 +102,9 @@ export async function findRefreshTokenByHash(tokenHash: string) {
           tenantId: true,
           email: true,
           role: true,
+          tenant: {
+            select: { id: true, name: true, slug: true },
+          },
         },
       },
     },

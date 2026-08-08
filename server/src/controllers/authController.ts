@@ -29,9 +29,9 @@ export async function register(req: Request, res: Response): Promise<Response> {
   return sendSuccess(
     res,
     {
-      tenant: result.tenant,
       user: result.user,
       accessToken: result.accessToken,
+      accessibleTenants: (result as any).accessibleTenants,
     },
     "Registration successful",
     201,
@@ -47,7 +47,7 @@ export async function login(req: Request, res: Response): Promise<Response> {
   return sendSuccess(res, {
     user: result.user,
     accessToken: result.accessToken,
-    tenant: result.tenant,
+    accessibleTenants: result.accessibleTenants,
   });
 }
 
@@ -64,6 +64,25 @@ export async function refresh(req: Request, res: Response): Promise<Response> {
   return sendSuccess(res, {
     user: result.user,
     accessToken: result.accessToken,
+    accessibleTenants: (result as any).accessibleTenants,
+  });
+}
+
+export async function switchTenant(req: Request, res: Response): Promise<Response> {
+  const { tenantId } = req.body;
+  
+  if (!tenantId || typeof tenantId !== "string") {
+    throw new CustomError("Valid tenantId is required", 400);
+  }
+
+  // user is guaranteed to be set by authMiddleware
+  const result = await authService.switchTenant(tenantId, req.user!.email);
+  setRefreshTokenCookie(res, result.refreshToken);
+
+  return sendSuccess(res, {
+    user: result.user,
+    accessToken: result.accessToken,
+    accessibleTenants: result.accessibleTenants,
   });
 }
 
@@ -79,9 +98,9 @@ export async function acceptInvite(
   return sendSuccess(
     res,
     {
-      tenant: result.tenant,
       user: result.user,
       accessToken: result.accessToken,
+      accessibleTenants: (result as any).accessibleTenants,
     },
     "Invite accepted successfully",
     201,

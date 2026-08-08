@@ -24,31 +24,42 @@ Multi-tenant report management platform with file upload, async processing, and 
 
 **Decision: Strategy A – Shared DB, `tenantId` field on every document**
 
-**Rationale & Trade-offs:** 
+**Rationale & Trade-offs:**
 This strategy was chosen because it is the simplest to implement and scale regarding database connections. Strategy B (separate schema/connection per tenant) provides stronger physical isolation but incurs higher connection overhead and complicates schema migrations.
 The main trade-off for Strategy A is the risk of cross-tenant data leaks if a query accidentally omits the `tenantId` filter.
 **Mitigation:** We mitigate this by using a Prisma Client extension (or middleware) that automatically injects `where: { tenantId: req.tenant.id }` into every relevant query, and an Express middleware that resolves the tenant from the request and attaches it to `req.tenant`.
 
+### Multi-Tenant Email Login
+
+Instead of a globally unique email constraint, the application uses a compound unique constraint `@@unique([tenantId, email])`. This allows a user to register the same email address across multiple tenants (e.g. as a consultant working with multiple clients).
+
+- **Default Resolution**: Upon login, if an email belongs to multiple tenants, the system deterministically picks the oldest account to log them into.
+- **Tenant Switcher**: A `switch-tenant` endpoint issues a fresh JWT context for another tenant, bypassing the need to log out and back in.
+- **Accessible Tenants**: Auth endpoints (`/login`, `/register`, `/refresh`) return an `accessibleTenants` array containing all memberships associated with the authenticated email, powering the frontend UI dropdown.
+
 ### RBAC Middleware Design
 
-Role-based access control is enforced at the API level. We implemented a `requireRole(...allowedRoles)` middleware factory. 
+Role-based access control is enforced at the API level. We implemented a `requireRole(...allowedRoles)` middleware factory.
 Since user roles are stored in the database and tied to the tenant, the middleware inspects `req.user.role` (populated by the auth middleware) and compares it against the allowed roles for the specific endpoint. If the role is insufficient, a 403 Forbidden is returned.
 
 ### Postgres Index Justifications
 
 To optimize tenant-scoped queries, we employ the following compound indexes:
+
 - `@@index([tenantId, status])` on the `File` model: Optimizes queries filtering files by their processing status within a specific tenant (used in both listing and reporting).
 - `@@index([tenantId, type])` on the `File` model: Optimizes filtering the file manager by file type.
 - `@@index([tenantId, uploadedBy])` on the `File` model: Optimizes queries for files uploaded by a specific user within the tenant.
-**Field order chosen:** `tenantId` is always the leading column because every single query is inherently scoped to a tenant. The secondary column (`status`, `type`, `uploadedBy`) refines the filter.
+  **Field order chosen:** `tenantId` is always the leading column because every single query is inherently scoped to a tenant. The secondary column (`status`, `type`, `uploadedBy`) refines the filter.
 
 ### Known Shortcuts & Time Estimates
 
 **Shortcuts:**
+
 - Using LocalStack as an S3 stand-in instead of a live AWS bucket for local development ease.
 - Email invitations generate a signed link logged to the console instead of sending a real email via SendGrid/SES.
 
 **Time-per-area Estimate (Total ~9-11h):**
+
 - Setup, Docker, & DB Schema: 2h
 - Auth, Multi-tenancy & RBAC: 3h
 - File Upload Pipeline & BullMQ: 3h
