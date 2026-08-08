@@ -1,5 +1,8 @@
 import { execSync } from "child_process";
 import path from "path";
+import dotenv from "dotenv";
+
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const MAX_RETRIES = 30;
 const RETRY_DELAY_MS = 2000;
@@ -37,8 +40,11 @@ async function main(): Promise<void> {
   process.chdir(serverDir);
 
   console.log("Running Prisma migrations...");
-  execSync("npx prisma migrate deploy", { stdio: "inherit" });
-  execSync("npx prisma generate", { stdio: "inherit" });
+  execSync("npx prisma migrate deploy", {
+    stdio: "inherit",
+    env: process.env,
+  });
+  execSync("npx prisma generate", { stdio: "inherit", env: process.env });
   console.log("Migrations applied successfully.");
 }
 

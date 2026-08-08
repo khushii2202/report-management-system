@@ -30,6 +30,14 @@ export const config = {
     s3Endpoint: process.env.S3_ENDPOINT || "http://localhost:4566",
     s3BucketName: process.env.S3_BUCKET_NAME || "rms-uploads",
   },
+  email: {
+    host: process.env.SMTP_HOST || "smtp.ethereal.email",
+    port: parseInt(process.env.SMTP_PORT || "587", 10),
+    secure: process.env.SMTP_SECURE === "true",
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASS || "",
+    from: process.env.SMTP_FROM || "no-reply@rms.local",
+  },
 } as const;
 
 export default config;
