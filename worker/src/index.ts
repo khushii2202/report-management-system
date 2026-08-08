@@ -1,6 +1,8 @@
 import dotenv from "dotenv";
 import path from "path";
 import Redis from "ioredis";
+import { Worker } from "bullmq";
+import fileProcessor from "./processors/fileProcessor";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -17,15 +19,32 @@ async function bootstrap(): Promise<void> {
   console.log(`Redis connected: ${pong}`);
 
   // BullMQ worker processors will be registered here
-  console.log("Worker process started (no processors registered yet).");
+  const worker = new Worker("file-processing", fileProcessor, {
+    connection: redis,
+    concurrency: 5,
+  });
+
+  worker.on("completed", (job) => {
+    console.log(`[Worker] Job ${job.id} completed!`);
+  });
+
+  worker.on("failed", (job, err) => {
+    console.log(`[Worker] Job ${job?.id} failed with error: ${err.message}`);
+  });
+
+  console.log(
+    "Worker process started and listening to 'file-processing' queue.",
+  );
 
   process.on("SIGINT", async () => {
     console.log("Shutting down worker...");
+    await worker.close();
     await redis.quit();
     process.exit(0);
   });
 
   process.on("SIGTERM", async () => {
+    await worker.close();
     await redis.quit();
     process.exit(0);
   });
