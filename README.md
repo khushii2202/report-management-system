@@ -1,0 +1,127 @@
+# Report Management System
+
+## Project Overview
+
+Multi-tenant report management platform with file upload, async processing, and real-time status updates.
+
+> **Note:** This project uses **PostgreSQL** (not MongoDB) despite the "MERN" label in the assignment title. The spec requires SQL transactions, compound indexes, and aggregation-style reporting — all of which PostgreSQL handles natively. See [Architecture](#architecture) below.
+
+## Architecture
+
+### Tech Stack
+
+| Layer          | Choice                     | Rationale                                                   |
+| -------------- | -------------------------- | ----------------------------------------------------------- |
+| Database       | PostgreSQL                 | Transactions, compound indexes, aggregation reporting       |
+| ORM            | Prisma                     | Clean migrations + middleware hook for tenant scoping       |
+| Queue          | BullMQ on Redis            | Required by spec                                            |
+| Object Storage | LocalStack (S3-compatible) | Required by spec; local disk fallback documented later      |
+| Realtime       | Socket.io                  | Live status updates                                         |
+| Backend        | Express + TypeScript       | Required (MERN)                                             |
+| Auth           | JWT (access + refresh)     | 15 min access / 7 day refresh, HTTP-only cookie for refresh |
+
+### Tenancy Strategy & Trade-offs
+
+**Decision: Strategy A – Shared DB, `tenantId` field on every document**
+
+**Rationale & Trade-offs:** 
+This strategy was chosen because it is the simplest to implement and scale regarding database connections. Strategy B (separate schema/connection per tenant) provides stronger physical isolation but incurs higher connection overhead and complicates schema migrations.
+The main trade-off for Strategy A is the risk of cross-tenant data leaks if a query accidentally omits the `tenantId` filter.
+**Mitigation:** We mitigate this by using a Prisma Client extension (or middleware) that automatically injects `where: { tenantId: req.tenant.id }` into every relevant query, and an Express middleware that resolves the tenant from the request and attaches it to `req.tenant`.
+
+### RBAC Middleware Design
+
+Role-based access control is enforced at the API level. We implemented a `requireRole(...allowedRoles)` middleware factory. 
+Since user roles are stored in the database and tied to the tenant, the middleware inspects `req.user.role` (populated by the auth middleware) and compares it against the allowed roles for the specific endpoint. If the role is insufficient, a 403 Forbidden is returned.
+
+### Postgres Index Justifications
+
+To optimize tenant-scoped queries, we employ the following compound indexes:
+- `@@index([tenantId, status])` on the `File` model: Optimizes queries filtering files by their processing status within a specific tenant (used in both listing and reporting).
+- `@@index([tenantId, type])` on the `File` model: Optimizes filtering the file manager by file type.
+- `@@index([tenantId, uploadedBy])` on the `File` model: Optimizes queries for files uploaded by a specific user within the tenant.
+**Field order chosen:** `tenantId` is always the leading column because every single query is inherently scoped to a tenant. The secondary column (`status`, `type`, `uploadedBy`) refines the filter.
+
+### Known Shortcuts & Time Estimates
+
+**Shortcuts:**
+- Using LocalStack as an S3 stand-in instead of a live AWS bucket for local development ease.
+- Email invitations generate a signed link logged to the console instead of sending a real email via SendGrid/SES.
+
+**Time-per-area Estimate (Total ~9-11h):**
+- Setup, Docker, & DB Schema: 2h
+- Auth, Multi-tenancy & RBAC: 3h
+- File Upload Pipeline & BullMQ: 3h
+- Real-time events (Socket.io): 1h
+- Testing & Documentation: 2h
+
+### Worker Process
+
+The BullMQ worker runs as a **separate process** (`worker/`) from the Express API (`server/`). This keeps the API responsive and allows independent scaling/restart of file-processing workers.
+
+## Setup Instructions
+
+### Prerequisites
+
+- Node.js 20+
+- Docker & Docker Compose
+- Git
+
+### Fresh Clone → Running App
+
+```bash
+# 1. Clone and enter the repo
+git clone <repo-url> report-management-system
+cd report-management-system
+
+# 2. Copy environment file (required — docker-compose fails loudly without it)
+cp .env.example .env
+
+# 3. Start backing services
+docker-compose up -d
+
+# 4. Install dependencies
+cd server && npm install
+cd ../worker && npm install
+
+# 5. Run database migrations (waits for Postgres to be ready)
+cd ../server && npm run db:migrate
+
+# 6. Start the API server
+npm run dev
+
+# 7. In separate terminals:
+cd worker && npm run dev    # BullMQ worker
+```
+
+Verify:
+
+- `GET http://localhost:3000/health` → `{ "status": "ok" }`
+- Worker logs Redis connection success
+
+### Port Conflicts
+
+If ports 5432, 6379, or 4566 are already in use, override in `.env`:
+
+```
+POSTGRES_PORT=5433
+REDIS_PORT=6380
+LOCALSTACK_PORT=4567
+```
+
+Update `DATABASE_URL` and `REDIS_URL` accordingly.
+
+## Commit Convention
+
+This project follows [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+feat:     new feature
+fix:      bug fix
+chore:    tooling, deps, scaffold
+docs:     documentation only
+refactor: code change that neither fixes a bug nor adds a feature
+test:     adding or updating tests
+```
+
+Branch naming: `feat/<area>`, `fix/<area>`, `chore/<area>`.
