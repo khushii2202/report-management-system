@@ -25,8 +25,10 @@ async function registerTenant(name: string, email: string) {
     })
     .expect(201);
 
+  const tenantId = res.body.data.accessibleTenants[0].tenantId;
+
   return {
-    tenant: res.body.data.tenant as { id: string; name: string; slug: string },
+    tenant: { id: tenantId, name, slug: name },
     user: res.body.data.user as { id: string; email: string; role: string },
     accessToken: res.body.data.accessToken as string,
   };
@@ -169,7 +171,7 @@ describe("Auth, tenancy, and RBAC", () => {
 
     expect(refreshRes.body.data.accessToken).toBeDefined();
     expect(refreshRes.body.data.user.tenantId).toBe(
-      registerRes.body.data.tenant.id
+      registerRes.body.data.accessibleTenants[0].tenantId
     );
 
     const tokenCount = await prisma.refreshToken.count({

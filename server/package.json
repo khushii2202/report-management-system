@@ -10,6 +10,7 @@
     "db:migrate": "tsx scripts/wait-and-migrate.ts",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts",
     "test": "jest"
   },
   "dependencies": {

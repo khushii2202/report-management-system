@@ -13,18 +13,32 @@ export async function listUsersByTenant(
   tenantId: string,
   page: number,
   limit: number,
+  search?: string,
+  sortBy: string = "createdAt",
+  sortOrder: "asc" | "desc" = "asc"
 ) {
   const skip = (page - 1) * limit;
 
+  const where: any = { tenantId };
+  if (search) {
+    where.email = { contains: search, mode: "insensitive" };
+  }
+
+  // Ensure sortBy is valid to prevent injection/errors
+  const validSortColumns = ["email", "role", "createdAt"];
+  const orderBy = validSortColumns.includes(sortBy)
+    ? { [sortBy]: sortOrder }
+    : { createdAt: "asc" };
+
   const [users, total] = await Promise.all([
     prisma.user.findMany({
-      where: { tenantId },
+      where,
       select: userListSelect,
-      orderBy: { createdAt: "asc" },
+      orderBy,
       skip,
       take: limit,
     }),
-    prisma.user.count({ where: { tenantId } }),
+    prisma.user.count({ where }),
   ]);
 
   return { users, total, page, limit };
