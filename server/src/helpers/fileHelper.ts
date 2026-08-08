@@ -1,4 +1,4 @@
-/** File helper utilities  */
+/** File helper utilities */
 
 export function getFileExtension(filename: string): string {
   const parts = filename.split(".");

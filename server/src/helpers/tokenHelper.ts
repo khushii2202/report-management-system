@@ -4,6 +4,7 @@ import config from "../config/db";
 interface TokenPayload {
   userId: string;
   tenantId: string;
+  email: string;
   role: string;
 }
 

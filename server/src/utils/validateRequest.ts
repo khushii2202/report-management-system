@@ -14,6 +14,7 @@ export function validateRequest(schema: ZodSchema) {
       return;
     }
 
+    req.validated = result.data;
     next();
   };
 }
