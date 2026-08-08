@@ -10,7 +10,11 @@ interface InviteUserModalProps {
   onSuccess: () => void;
 }
 
-export const InviteUserModal = ({ open, onCancel, onSuccess }: InviteUserModalProps) => {
+export const InviteUserModal = ({
+  open,
+  onCancel,
+  onSuccess,
+}: InviteUserModalProps) => {
   const [form] = Form.useForm<InvitePayload>();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -20,18 +24,45 @@ export const InviteUserModal = ({ open, onCancel, onSuccess }: InviteUserModalPr
     setErrorMsg(null);
 
     try {
-      await makeRequest({
+      const response = await makeRequest<{ data: { inviteLink: string } }>({
         method: HTTP.POST,
         url: API_ENDPOINTS.INVITE_USER,
         data: values,
       });
 
-      message.success("Invite sent successfully");
+      Modal.success({
+        title: "Invite Created Successfully",
+        content: (
+          <div className="mt-4">
+            <p className="mb-2 text-gray-600">
+              Share this secure link with <strong>{values.email}</strong>. It
+              expires in 24 hours.
+            </p>
+            <Input
+              readOnly
+              value={response.data.inviteLink}
+              onFocus={(e) => e.target.select()}
+              addonAfter={
+                <span
+                  className="cursor-pointer text-blue-500 hover:text-blue-700"
+                  onClick={() => {
+                    navigator.clipboard.writeText(response.data.inviteLink);
+                    message.success("Copied to clipboard!");
+                  }}>
+                  Copy
+                </span>
+              }
+            />
+          </div>
+        ),
+        width: 500,
+      });
+
       form.resetFields();
       onSuccess();
     } catch (err: any) {
       const apiError = err as ApiError;
-      
+
       // Handle specific edge cases per spec A.4
       let displayError = "Failed to send invite. Please try again.";
       if (apiError.message?.toLowerCase().includes("user already exists")) {
@@ -41,7 +72,7 @@ export const InviteUserModal = ({ open, onCancel, onSuccess }: InviteUserModalPr
       } else if (apiError.message) {
         displayError = apiError.message;
       }
-      
+
       setErrorMsg(displayError);
     } finally {
       setLoading(false);
@@ -64,34 +95,30 @@ export const InviteUserModal = ({ open, onCancel, onSuccess }: InviteUserModalPr
       okText="Send Invite"
       cancelButtonProps={{ disabled: loading }}
       maskClosable={!loading}
-      closable={!loading}
-    >
+      closable={!loading}>
       {errorMsg && (
         <Alert message={errorMsg} type="error" showIcon className="mb-4" />
       )}
-      
+
       <Form
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        initialValues={{ role: "viewer" as Role }}
-      >
+        initialValues={{ role: "viewer" as Role }}>
         <Form.Item
           name="email"
           label="Email Address"
           rules={[
             { required: true, message: "Please enter an email address" },
             { type: "email", message: "Please enter a valid email address" },
-          ]}
-        >
+          ]}>
           <Input placeholder="colleague@example.com" disabled={loading} />
         </Form.Item>
 
         <Form.Item
           name="role"
           label="Role"
-          rules={[{ required: true, message: "Please select a role" }]}
-        >
+          rules={[{ required: true, message: "Please select a role" }]}>
           <Select disabled={loading}>
             <Select.Option value="admin">Admin</Select.Option>
             <Select.Option value="editor">Editor</Select.Option>

@@ -1,13 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import {
-  Table,
-  Typography,
-  Tag,
-  Button,
-  Select,
-  message,
-  Empty,
-} from "antd";
+import { Table, Typography, Tag, Button, Select, message, Empty } from "antd";
 import { UserAddOutlined } from "@ant-design/icons";
 import { InviteUserModal } from "../components/users/InviteUserModal";
 import { ConfirmActionModal } from "../components/common/ConfirmActionModal";
@@ -71,16 +63,34 @@ export const UserManagement = () => {
 
   const confirmRoleChange = async () => {
     if (!roleChangeTarget) return;
-    
+
     setRoleUpdating(true);
     try {
-      await makeRequest({
-        method: "PATCH",
-        url: `/users/${roleChangeTarget.userId}/role`,
-        data: { role: roleChangeTarget.newRole },
-      });
+      if (roleChangeTarget.newRole === "owner") {
+        await makeRequest({
+          method: "POST",
+          url: `/users/${roleChangeTarget.userId}/transfer-ownership`,
+        });
 
-      message.success("Role updated successfully");
+        // Refresh token to update the current user's role to admin
+        await new Promise<void>((resolve) => {
+          useAuthStore.getState().refresh({
+            successCallback: () => {
+              message.success("Ownership transferred. You are now an Admin.");
+              resolve();
+            },
+            errorCallback: () => resolve(), // Fallback
+          });
+        });
+      } else {
+        await makeRequest({
+          method: "PATCH",
+          url: `/users/${roleChangeTarget.userId}/role`,
+          data: { role: roleChangeTarget.newRole },
+        });
+        message.success("Role updated successfully");
+      }
+
       fetchUsers(page, pageSize);
       setRoleChangeTarget(null);
     } catch (error: any) {
@@ -153,11 +163,10 @@ export const UserManagement = () => {
           User Management
         </Title>
         {canManageUsers && (
-          <Button 
-            type="primary" 
+          <Button
+            type="primary"
             icon={<UserAddOutlined />}
-            onClick={() => setInviteModalOpen(true)}
-          >
+            onClick={() => setInviteModalOpen(true)}>
             Invite User
           </Button>
         )}
@@ -186,24 +195,32 @@ export const UserManagement = () => {
         />
       )}
 
-      <InviteUserModal 
-        open={inviteModalOpen} 
-        onCancel={() => setInviteModalOpen(false)} 
+      <InviteUserModal
+        open={inviteModalOpen}
+        onCancel={() => setInviteModalOpen(false)}
         onSuccess={() => {
           setInviteModalOpen(false);
           fetchUsers(page, pageSize);
-        }} 
+        }}
       />
 
       <ConfirmActionModal
         open={!!roleChangeTarget}
-        title={roleChangeTarget?.newRole === "owner" ? "Transfer Ownership?" : "Change User Role?"}
+        title={
+          roleChangeTarget?.newRole === "owner"
+            ? "Transfer Ownership?"
+            : "Change User Role?"
+        }
         content={
           roleChangeTarget?.newRole === "owner"
             ? "Are you sure you want to transfer ownership to this user? You will be demoted to Admin."
             : `Are you sure you want to change this user's role from ${roleChangeTarget?.currentRole} to ${roleChangeTarget?.newRole}?`
         }
-        confirmText={roleChangeTarget?.newRole === "owner" ? "Yes, Transfer" : "Yes, Change Role"}
+        confirmText={
+          roleChangeTarget?.newRole === "owner"
+            ? "Yes, Transfer"
+            : "Yes, Change Role"
+        }
         danger={roleChangeTarget?.newRole === "owner"}
         loading={roleUpdating}
         onConfirm={confirmRoleChange}

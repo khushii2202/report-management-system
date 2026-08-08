@@ -42,6 +42,10 @@ Instead of a globally unique email constraint, the application uses a compound u
 Role-based access control is enforced at the API level. We implemented a `requireRole(...allowedRoles)` middleware factory.
 Since user roles are stored in the database and tied to the tenant, the middleware inspects `req.user.role` (populated by the auth middleware) and compares it against the allowed roles for the specific endpoint. If the role is insufficient, a 403 Forbidden is returned.
 
+**Key RBAC Implementation Decisions:**
+- **Admin Limitations:** Although the specification states Admins can "Manage Users", we strictly define this as the ability to *list* (`GET /users`) and *invite* (`POST /users/invite`) users. The ability to *change* an existing user's role (`PATCH /users/:id/role`) is strictly restricted to the **Owner**.
+- **Single-Owner-Transfer Model:** A tenant must always have exactly one Owner. To handle ownership changes safely, we built a dedicated `POST /users/:id/transfer-ownership` endpoint wrapped in a Prisma transaction. This atomically demotes the current acting Owner to Admin and promotes the target user to Owner, preventing edge cases where a tenant might end up with zero or multiple Owners.
+
 ### Postgres Index Justifications
 
 To optimize tenant-scoped queries, we employ the following compound indexes:

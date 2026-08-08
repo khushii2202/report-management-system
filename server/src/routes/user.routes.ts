@@ -10,6 +10,7 @@ import {
   listUsersSchema,
   inviteUserSchema,
   updateRoleSchema,
+  userIdParamSchema,
 } from "../validators/user.validator";
 
 const router = Router();
@@ -18,21 +19,29 @@ router.get(
   "/",
   requireAdmin,
   validateRequest(listUsersSchema),
-  asyncHandler(userController.listUsers)
+  asyncHandler(userController.listUsers),
 );
 
 router.post(
   "/invite",
   requireAdmin,
   validateRequest(inviteUserSchema),
-  asyncHandler(userController.inviteUser)
+  asyncHandler(userController.inviteUser),
 );
 
 router.patch(
   "/:id/role",
   requireOwner,
   validateRequest(updateRoleSchema),
-  asyncHandler(userController.updateUserRole)
+  asyncHandler(userController.updateUserRole),
+);
+
+// We use userIdParamSchema for params validation since it just validates ID
+router.post(
+  "/:id/transfer-ownership",
+  requireOwner,
+  validateRequest(userIdParamSchema),
+  asyncHandler(userController.transferOwnership),
 );
 
 export default router;

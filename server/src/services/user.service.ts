@@ -19,11 +19,11 @@ export async function listUsers(tenantId: string, query: ListUsersQuery) {
 export async function inviteUser(
   tenantId: string,
   invitedById: string,
-  input: InviteUserInput
+  input: InviteUserInput,
 ) {
   const existingUser = await userRepo.findUserByEmailInTenant(
     tenantId,
-    input.email
+    input.email,
   );
   if (existingUser) {
     throw new CustomError("User already exists in this tenant", 409);
@@ -31,10 +31,13 @@ export async function inviteUser(
 
   const existingInvite = await userRepo.findPendingInvite(
     tenantId,
-    input.email
+    input.email,
   );
   if (existingInvite) {
-    throw new CustomError("A pending invite already exists for this email", 409);
+    throw new CustomError(
+      "A pending invite already exists for this email",
+      409,
+    );
   }
 
   const rawToken = generateSecureToken();
@@ -73,7 +76,7 @@ export async function updateUserRole(
   tenantId: string,
   targetUserId: string,
   actorUserId: string,
-  input: UpdateRoleInput
+  input: UpdateRoleInput,
 ) {
   if (targetUserId === actorUserId) {
     throw new CustomError("You cannot change your own role", 400);
@@ -81,7 +84,7 @@ export async function updateUserRole(
 
   const targetUser = await userRepo.findUserByIdInTenant(
     tenantId,
-    targetUserId
+    targetUserId,
   );
   if (!targetUser) {
     throw new CustomError("User not found", 404);
@@ -94,14 +97,14 @@ export async function updateUserRole(
   if (input.role === UserRole.owner) {
     throw new CustomError(
       "Cannot promote a user to owner via this endpoint",
-      400
+      400,
     );
   }
 
   const result = await userRepo.updateUserRole(
     tenantId,
     targetUserId,
-    input.role
+    input.role,
   );
 
   if (result.count === 0) {
@@ -109,4 +112,31 @@ export async function updateUserRole(
   }
 
   return userRepo.findUserByIdInTenant(tenantId, targetUserId);
+}
+
+export async function transferOwnership(
+  tenantId: string,
+  currentOwnerId: string,
+  newOwnerId: string,
+) {
+  if (currentOwnerId === newOwnerId) {
+    throw new CustomError("Cannot transfer ownership to yourself", 400);
+  }
+
+  const currentOwner = await userRepo.findUserByIdInTenant(
+    tenantId,
+    currentOwnerId,
+  );
+  if (!currentOwner || currentOwner.role !== UserRole.owner) {
+    throw new CustomError("Only the current owner can transfer ownership", 403);
+  }
+
+  const newOwner = await userRepo.findUserByIdInTenant(tenantId, newOwnerId);
+  if (!newOwner) {
+    throw new CustomError("Target user not found in this tenant", 404);
+  }
+
+  await userRepo.transferOwnership(tenantId, currentOwnerId, newOwnerId);
+
+  return { success: true, message: "Ownership transferred successfully" };
 }

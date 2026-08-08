@@ -16,25 +16,31 @@ function getValidated<T>(req: Request): T {
   return validated;
 }
 
-export async function listUsers(req: Request, res: Response): Promise<Response> {
+export async function listUsers(
+  req: Request,
+  res: Response,
+): Promise<Response> {
   const { query } = getValidated<{ query: ListUsersQuery }>(req);
   const result = await userService.listUsers(req.tenant!.id, query);
   return sendSuccess(res, result);
 }
 
-export async function inviteUser(req: Request, res: Response): Promise<Response> {
+export async function inviteUser(
+  req: Request,
+  res: Response,
+): Promise<Response> {
   const { body } = getValidated<{ body: InviteUserInput }>(req);
   const result = await userService.inviteUser(
     req.tenant!.id,
     req.user!.id,
-    body
+    body,
   );
   return sendSuccess(res, result, "Invite created", 201);
 }
 
 export async function updateUserRole(
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<Response> {
   const validated = getValidated<{
     params: UpdateRoleParams;
@@ -45,8 +51,23 @@ export async function updateUserRole(
     req.tenant!.id,
     validated.params.id,
     req.user!.id,
-    validated.body
+    validated.body,
   );
 
   return sendSuccess(res, { user }, "Role updated");
+}
+
+export async function transferOwnership(
+  req: Request,
+  res: Response,
+): Promise<Response> {
+  const validated = getValidated<{ params: UpdateRoleParams }>(req);
+
+  const result = await userService.transferOwnership(
+    req.tenant!.id,
+    req.user!.id,
+    validated.params.id,
+  );
+
+  return sendSuccess(res, result, "Ownership transferred");
 }
