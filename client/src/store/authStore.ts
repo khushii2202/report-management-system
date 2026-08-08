@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { User, AuthResponse, Tenant } from "../types/auth";
+import { User, AuthResponse, AccessibleTenant } from "../types/auth";
 import { makeRequest } from "../api/makeRequest";
 import { HTTP, API_ENDPOINTS } from "../api/endpoints";
 import { useLoadingStore } from "./loadingStore";
@@ -12,30 +12,37 @@ interface ActionPayload<T = any> {
 
 interface AuthState {
   user: User | null;
-  tenant: Tenant | null;
+  tenant: AccessibleTenant | null;
+  accessibleTenants: AccessibleTenant[];
   accessToken: string | null;
   isAuthenticated: boolean;
-  setAuth: (user: User, accessToken: string, tenant: Tenant) => void;
+  setAuth: (user: User, accessToken: string, accessibleTenants: AccessibleTenant[]) => void;
   clearAuth: () => void;
 
   // Async actions
   login: (payload: ActionPayload<any>) => Promise<void>;
   register: (payload: ActionPayload<any>) => Promise<void>;
   refresh: (payload: ActionPayload<void>) => Promise<void>;
+  acceptInvite: (payload: ActionPayload<any>) => Promise<void>;
+  switchTenant: (payload: ActionPayload<{ tenantId: string }>) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   tenant: null,
+  accessibleTenants: [],
   accessToken: null,
   isAuthenticated: false,
 
-  setAuth: (user, accessToken, tenant) =>
-    set({ user, accessToken, tenant, isAuthenticated: true }),
+  setAuth: (user, accessToken, accessibleTenants = []) => {
+    const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+    set({ user, accessToken, tenant, accessibleTenants, isAuthenticated: true });
+  },
   clearAuth: () =>
     set({
       user: null,
       tenant: null,
+      accessibleTenants: [],
       accessToken: null,
       isAuthenticated: false,
     }),
@@ -49,8 +56,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         data,
       });
 
-      const { user, accessToken, tenant } = response.data;
-      set({ user, accessToken, tenant, isAuthenticated: true });
+      const { user, accessToken, accessibleTenants } = response.data;
+      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -69,8 +77,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         data,
       });
 
-      const { user, accessToken, tenant } = response.data;
-      set({ user, accessToken, tenant, isAuthenticated: true });
+      const { user, accessToken, accessibleTenants } = response.data;
+      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -88,12 +97,55 @@ export const useAuthStore = create<AuthState>((set) => ({
         url: API_ENDPOINTS.REFRESH,
       });
 
-      const { user, accessToken, tenant } = response.data;
-      set({ user, accessToken, tenant, isAuthenticated: true });
+      const { user, accessToken, accessibleTenants } = response.data;
+      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
 
       if (successCallback) successCallback();
     } catch (error) {
       if (errorCallback) errorCallback(error);
+    }
+  },
+
+  acceptInvite: async ({ data, successCallback, errorCallback }) => {
+    useLoadingStore.getState().setLoading(true);
+    try {
+      const response = await makeRequest<{ data: AuthResponse }>({
+        method: HTTP.POST,
+        url: API_ENDPOINTS.ACCEPT_INVITE,
+        data,
+      });
+
+      const { user, accessToken, accessibleTenants } = response.data;
+      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+
+      if (successCallback) successCallback();
+    } catch (error) {
+      if (errorCallback) errorCallback(error);
+    } finally {
+      useLoadingStore.getState().setLoading(false);
+    }
+  },
+
+  switchTenant: async ({ data, successCallback, errorCallback }) => {
+    useLoadingStore.getState().setLoading(true);
+    try {
+      const response = await makeRequest<{ data: AuthResponse }>({
+        method: HTTP.POST,
+        url: API_ENDPOINTS.SWITCH_TENANT,
+        data,
+      });
+
+      const { user, accessToken, accessibleTenants } = response.data;
+      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+
+      if (successCallback) successCallback();
+    } catch (error) {
+      if (errorCallback) errorCallback(error);
+    } finally {
+      useLoadingStore.getState().setLoading(false);
     }
   },
 }));
