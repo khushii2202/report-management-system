@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { UserRole, Prisma } from "@prisma/client";
 import prisma from "../client/prisma";
 
 const userListSelect = {
@@ -26,7 +26,7 @@ export async function listUsersByTenant(
 
   // Ensure sortBy is valid to prevent injection/errors
   const validSortColumns = ["email", "role", "createdAt"];
-  const orderBy = validSortColumns.includes(sortBy)
+  const orderBy: Prisma.UserOrderByWithRelationInput = validSortColumns.includes(sortBy)
     ? { [sortBy]: sortOrder }
     : { createdAt: "asc" };
 

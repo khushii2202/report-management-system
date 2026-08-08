@@ -11,6 +11,7 @@ import {
   message,
   Space,
   Input,
+  Select,
 } from "antd";
 import {
   UploadOutlined,
@@ -18,6 +19,7 @@ import {
   DownloadOutlined,
   InboxOutlined,
   ReloadOutlined,
+  FileTextOutlined,
 } from "@ant-design/icons";
 import { useAuthStore } from "../store/authStore";
 import { ConfirmActionModal } from "../components/common/ConfirmActionModal";
@@ -48,6 +50,14 @@ export const FileManager = () => {
   const debouncedSearch = useDebounce(search, 500);
   const [sortBy, setSortBy] = useState<string>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [filterStatus, setFilterStatus] = useState<string | undefined>(
+    undefined,
+  );
+  const [filterType, setFilterType] = useState<string | undefined>(undefined);
+  const [filterUploadedBy, setFilterUploadedBy] = useState<string | undefined>(
+    undefined,
+  );
+  const debouncedUploadedBy = useDebounce(filterUploadedBy, 500);
   const pageSize = 10;
 
   const canUpload = currentUser
@@ -60,7 +70,16 @@ export const FileManager = () => {
   const fetchFiles = async (page = 1) => {
     try {
       setLoading(true);
-      const res = await fileApi.listFiles(page, pageSize, debouncedSearch, sortBy, sortOrder);
+      const res = await fileApi.listFiles(
+        page,
+        pageSize,
+        debouncedSearch,
+        sortBy,
+        sortOrder,
+        filterStatus,
+        filterType,
+        debouncedUploadedBy,
+      );
       setFiles(res.data.files);
       setTotalFiles(res.data.total);
       setCurrentPage(page);
@@ -73,7 +92,15 @@ export const FileManager = () => {
 
   useEffect(() => {
     fetchFiles(currentPage);
-  }, [debouncedSearch, sortBy, sortOrder, currentPage]);
+  }, [
+    debouncedSearch,
+    sortBy,
+    sortOrder,
+    currentPage,
+    filterStatus,
+    filterType,
+    debouncedUploadedBy,
+  ]);
 
   // Listen for socket events to update file statuses in real-time
   useEffect(() => {
@@ -147,10 +174,17 @@ export const FileManager = () => {
     name: "file",
     multiple: false,
     customRequest: async (options: any) => {
-      const { file, onSuccess, onError } = options;
+      const { file, onSuccess, onError, onProgress } = options;
       try {
         setUploading(true);
-        await fileApi.uploadFile(file);
+        await fileApi.uploadFile(file, (progressEvent: any) => {
+          if (progressEvent.total) {
+            const percent = Math.floor(
+              (progressEvent.loaded / progressEvent.total) * 100,
+            );
+            onProgress({ percent });
+          }
+        });
         onSuccess("ok");
         message.success(`${file.name} uploaded successfully.`);
         setIsUploadModalVisible(false);
@@ -166,6 +200,27 @@ export const FileManager = () => {
   };
 
   const columns = [
+    {
+      title: "Preview",
+      key: "preview",
+      render: (record: FileItem) => {
+        if (record.thumbnailUrl) {
+          return (
+            <img
+              src={record.thumbnailUrl}
+              alt="Thumbnail"
+              style={{
+                width: 40,
+                height: 40,
+                objectFit: "cover",
+                borderRadius: 4,
+              }}
+            />
+          );
+        }
+        return <FileTextOutlined style={{ fontSize: 24, color: "#bfbfbf" }} />;
+      },
+    },
     {
       title: "File Name",
       dataIndex: "originalName",
@@ -211,6 +266,11 @@ export const FileManager = () => {
       render: (date: string) => new Date(date).toLocaleString(),
     },
     {
+      title: "Uploaded By",
+      key: "uploadedBy",
+      render: (record: FileItem) => record.uploadedBy?.email || "-",
+    },
+    {
       title: "Actions",
       key: "actions",
       render: (record: FileItem) => (
@@ -221,15 +281,16 @@ export const FileManager = () => {
             onClick={() => handleDownload(record.id)}>
             Download
           </Button>
-          {record.status === "failed" && record.jobs && record.jobs.length > 0 && (
-            <Button
-              type="link"
-              icon={<ReloadOutlined />}
-              onClick={() => handleRetry(record.jobs![0].id)}
-            >
-              Retry
-            </Button>
-          )}
+          {record.status === "failed" &&
+            record.jobs &&
+            record.jobs.length > 0 && (
+              <Button
+                type="link"
+                icon={<ReloadOutlined />}
+                onClick={() => handleRetry(record.jobs![0].id)}>
+                Retry
+              </Button>
+            )}
           <Tooltip title={!canDelete ? "You don't have permission" : ""}>
             <Button
               type="text"
@@ -246,11 +307,11 @@ export const FileManager = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <Title level={2} style={{ margin: 0 }}>
           File Manager
         </Title>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Input.Search
             placeholder="Search by file name..."
             allowClear
@@ -261,8 +322,44 @@ export const FileManager = () => {
             }}
             style={{ width: 250 }}
           />
+          <Select
+            placeholder="Status"
+            allowClear
+            style={{ width: 120 }}
+            onChange={(val) => {
+              setFilterStatus(val);
+              setCurrentPage(1);
+            }}>
+            <Select.Option value="pending">Pending</Select.Option>
+            <Select.Option value="processing">Processing</Select.Option>
+            <Select.Option value="processed">Processed</Select.Option>
+            <Select.Option value="failed">Failed</Select.Option>
+          </Select>
+          <Select
+            placeholder="Type"
+            allowClear
+            style={{ width: 120 }}
+            onChange={(val) => {
+              setFilterType(val);
+              setCurrentPage(1);
+            }}>
+            <Select.Option value="image">Image</Select.Option>
+            <Select.Option value="application/pdf">PDF</Select.Option>
+            <Select.Option value="application/vnd">Word</Select.Option>
+          </Select>
+          <Input
+            placeholder="Uploaded By (Email)"
+            allowClear
+            style={{ width: 180 }}
+            onChange={(e) => {
+              setFilterUploadedBy(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
           <Tooltip
-            title={!canUpload ? "You don't have permission to upload files" : ""}>
+            title={
+              !canUpload ? "You don't have permission to upload files" : ""
+            }>
             <Button
               type="primary"
               icon={<UploadOutlined />}
@@ -279,6 +376,7 @@ export const FileManager = () => {
           dataSource={files}
           columns={columns}
           rowKey="id"
+          scroll={{ x: "max-content" }}
           loading={loading}
           pagination={{
             current: currentPage,
@@ -314,7 +412,8 @@ export const FileManager = () => {
           </p>
           <p className="ant-upload-hint">
             Supports single upload. Strictly prohibited from uploading company
-            data or other banned files. Accepted: PDF, DOCX, PNG, JPG (Max: 10MB).
+            data or other banned files. Accepted: PDF, DOCX, PNG, JPG (Max:
+            10MB).
           </p>
         </Dragger>
       </Modal>

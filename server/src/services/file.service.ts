@@ -67,7 +67,26 @@ export async function listFiles(
   sortBy: string = "createdAt",
   sortOrder: "asc" | "desc" = "desc"
 ) {
-  return fileRepo.listFiles(tenantId, page, limit, filters, search, sortBy, sortOrder);
+  const result = await fileRepo.listFiles(tenantId, page, limit, filters, search, sortBy, sortOrder);
+  
+  const client = getS3Client();
+  const bucketName = config.aws.s3BucketName;
+
+  result.files = await Promise.all(
+    result.files.map(async (file: any) => {
+      let thumbnailUrl = null;
+      if (file.metadata && file.metadata.thumbnailKey) {
+        const command = new GetObjectCommand({
+          Bucket: bucketName,
+          Key: file.metadata.thumbnailKey,
+        });
+        thumbnailUrl = await getSignedUrl(client, command, { expiresIn: 900 });
+      }
+      return { ...file, thumbnailUrl };
+    })
+  );
+
+  return result;
 }
 
 export async function getDownloadUrl(tenantId: string, fileId: string) {

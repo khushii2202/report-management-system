@@ -4,7 +4,7 @@
 
 Multi-tenant report management platform with file upload, async processing, and real-time status updates.
 
-> **Note:** This project uses **PostgreSQL** (not MongoDB) despite the "MERN" label in the assignment title. The spec requires SQL transactions, compound indexes, and aggregation-style reporting — all of which PostgreSQL handles natively. See [Architecture](#architecture) below.
+> **Note:** This project uses **PostgreSQL** (not MongoDB). The spec requires SQL transactions, compound indexes, and aggregation-style reporting — all of which PostgreSQL handles natively. See [Architecture](#architecture) below.
 
 ## Architecture
 
@@ -75,6 +75,13 @@ To optimize tenant-scoped queries, we employ the following compound indexes:
 
 The BullMQ worker runs as a **separate process** (`worker/`) from the Express API (`server/`). This keeps the API responsive and allows independent scaling/restart of file-processing workers.
 
+### Additional Implemented Features
+Beyond the core assignment specifications, the following features have been built to enhance performance and UX:
+- **Debounced Server-Side Searching**: Case-insensitive substring searching (`contains`, `mode: "insensitive"`) is implemented across Users and Files, debounced by 500ms on the frontend to protect API rate limits.
+- **Dynamic Server-Side Sorting**: All tables support clickable column headers to trigger paginated, database-level sorting (e.g., sorting files by size or users by joined date). The backend enforces an explicit column whitelist to prevent SQL injection.
+- **React Strict Mode Disabled**: Removed double-firing in development to prevent duplicate API requests and unnecessary re-renders.
+- **Tenant Management**: Added a restricted `Settings` UI for Owners to view their Workspace ID and permanently delete the tenant and all associated data in a cascading transaction.
+
 ## Setup Instructions
 
 ### Prerequisites
@@ -99,6 +106,7 @@ docker-compose up -d
 # 4. Install dependencies
 cd server && npm install
 cd ../worker && npm install
+cd ../client && npm install
 
 # 5. Run database migrations (waits for Postgres to be ready)
 cd ../server && npm run db:migrate
@@ -106,14 +114,29 @@ cd ../server && npm run db:migrate
 # 6. Start the API server
 npm run dev
 
-# 7. In separate terminals:
+# 7. In separate terminals, start the Worker and Client:
 cd worker && npm run dev    # BullMQ worker
+
+cd client && npm run dev    # React frontend (Vite)
 ```
 
 Verify:
 
 - `GET http://localhost:3000/health` → `{ "status": "ok" }`
 - Worker logs Redis connection success
+
+### Seed Credentials
+
+To explore the running app with predefined users, run the seed script:
+```bash
+cd server && npm run db:seed
+```
+
+This creates an `Acme Corp` tenant with the following accounts (all use the password `Password123!`):
+- `owner@acme.com` (Owner)
+- `admin@acme.com` (Admin)
+- `editor@acme.com` (Editor)
+- `viewer@acme.com` (Viewer)
 
 ### Port Conflicts
 
