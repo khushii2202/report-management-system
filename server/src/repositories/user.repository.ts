@@ -12,7 +12,7 @@ const userListSelect = {
 export async function listUsersByTenant(
   tenantId: string,
   page: number,
-  limit: number
+  limit: number,
 ) {
   const skip = (page - 1) * limit;
 
@@ -88,7 +88,7 @@ export async function createInvite(input: {
 export async function updateUserRole(
   tenantId: string,
   userId: string,
-  role: UserRole
+  role: UserRole,
 ) {
   return prisma.user.updateMany({
     where: { id: userId, tenantId },
@@ -116,4 +116,21 @@ export async function createUser(input: {
       role: true,
     },
   });
+}
+
+export async function transferOwnership(
+  tenantId: string,
+  currentOwnerId: string,
+  newOwnerId: string,
+) {
+  return prisma.$transaction([
+    prisma.user.updateMany({
+      where: { id: currentOwnerId, tenantId },
+      data: { role: UserRole.admin },
+    }),
+    prisma.user.updateMany({
+      where: { id: newOwnerId, tenantId },
+      data: { role: UserRole.owner },
+    }),
+  ]);
 }
