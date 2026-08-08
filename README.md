@@ -50,10 +50,11 @@ Since user roles are stored in the database and tied to the tenant, the middlewa
 
 To optimize tenant-scoped queries, we employ the following compound indexes:
 
-- `@@index([tenantId, status])` on the `File` model: Optimizes queries filtering files by their processing status within a specific tenant (used in both listing and reporting).
-- `@@index([tenantId, type])` on the `File` model: Optimizes filtering the file manager by file type.
-- `@@index([tenantId, uploadedBy])` on the `File` model: Optimizes queries for files uploaded by a specific user within the tenant.
-  **Field order chosen:** `tenantId` is always the leading column because every single query is inherently scoped to a tenant. The secondary column (`status`, `type`, `uploadedBy`) refines the filter.
+- `@@index([tenantId, status])` on both `File` and `Job` models: Optimizes queries filtering records by their processing status within a specific tenant (used heavily in the dashboard and file listing).
+- `@@index([tenantId, mimeType])` on the `File` model: Optimizes filtering the file manager by file type.
+- `@@index([tenantId, uploadedById])` on the `File` model: Optimizes queries for files uploaded by a specific user within the tenant.
+- `@@index([tenantId, deletedAt])` on the `File` model: Optimizes all standard tenant queries since we must always filter out soft-deleted files (`deletedAt: null`).
+  **Field order chosen:** `tenantId` is always the leading column because every single query is inherently scoped to a tenant. The secondary column (`status`, `mimeType`, `uploadedById`, `deletedAt`) refines the filter, leveraging the compound index efficiently.
 
 ### Known Shortcuts & Time Estimates
 

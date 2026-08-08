@@ -13,7 +13,14 @@ import {
 const INVITE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 export async function listUsers(tenantId: string, query: ListUsersQuery) {
-  return userRepo.listUsersByTenant(tenantId, query.page, query.limit);
+  return userRepo.listUsersByTenant(
+    tenantId, 
+    query.page, 
+    query.limit, 
+    query.search, 
+    query.sortBy, 
+    query.sortOrder
+  );
 }
 
 export async function inviteUser(
