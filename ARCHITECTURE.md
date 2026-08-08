@@ -31,4 +31,10 @@ To support users belonging to multiple tenants with a single identity, the syste
 3. **Context Switching**: The `/api/v1/auth/switch-tenant` endpoint accepts a target `tenantId`, verifies access, and issues a fresh Access/Refresh Token pair scoped to the new tenant.
 4. **Header Enforcement**: All requests (except auth and public routes) must include an `X-Tenant-ID` header. A middleware (`tenantMiddleware`) intercepts the request, checks that `req.user.tenantId` matches `X-Tenant-ID`, and enforces the boundary.
 
+## RBAC Enforcement & Nuances
+
+Role-Based Access Control is enforced server-side using a composable `requireRole` middleware.
+- **Manage Users vs Change Roles:** The spec dictates that Admins can "Manage Users". In our implementation, this grants Admins the right to view the user list and invite new members. However, altering an existing user's role remains an exclusively **Owner-only** action to prevent privilege escalation.
+- **Ownership Transfer:** We enforce a strict "Single-Owner" model per tenant. Ownership can only be changed via an atomic transaction (`/transfer-ownership` endpoint) that demotes the current owner and promotes the new one, ensuring the tenant never falls into an orphaned (zero-owner) or split (multi-owner) state.
+
 See [README.md](./README.md) for detailed tech stack decisions, multi-tenancy strategies, RBAC implementation, and setup instructions.

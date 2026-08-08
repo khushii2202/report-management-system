@@ -276,6 +276,36 @@
             "body": { "mode": "raw", "raw": "{\n  \"role\": \"viewer\"\n}" },
             "url": "{{baseUrl}}/api/v1/users/{{invitedUserId}}/role"
           }
+        },
+        {
+          "name": "Invite user (as Viewer - 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenInvitedUser}}"
+              },
+              { "key": "X-Tenant-ID", "value": "{{tenantAId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"another@example.com\",\n  \"role\": \"viewer\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/users/invite"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('viewer cannot invite', () => pm.response.to.have.status(403));",
+                  "pm.expect(pm.response.json().message).to.eql('Forbidden: insufficient permissions');"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
