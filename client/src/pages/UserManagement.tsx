@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Table, Typography, Tag, Button, Select, message, Empty } from "antd";
+import { Table, Typography, Tag, Button, Select, message, Empty, Input } from "antd";
 import { UserAddOutlined } from "@ant-design/icons";
 import { InviteUserModal } from "../components/users/InviteUserModal";
 import { ConfirmActionModal } from "../components/common/ConfirmActionModal";
@@ -7,6 +7,7 @@ import { makeRequest } from "../api/makeRequest";
 import { User, UsersListResponse, Role } from "../types/user";
 import { useAuthStore } from "../store/authStore";
 import { CAN_MANAGE_USERS, CAN_CHANGE_ROLES } from "../constants/permissions";
+import { useDebounce } from "../hooks/useDebounce";
 
 const { Title } = Typography;
 
@@ -25,6 +26,10 @@ export const UserManagement = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 500);
+  const [sortBy, setSortBy] = useState<string>("createdAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [roleChangeTarget, setRoleChangeTarget] = useState<{
     userId: string;
@@ -46,7 +51,7 @@ export const UserManagement = () => {
       const response = await makeRequest<{ data: UsersListResponse }>({
         method: "GET",
         url: "/users",
-        params: { page: currentPage, limit: size },
+        params: { page: currentPage, limit: size, search: debouncedSearch, sortBy, sortOrder },
       });
       setUsers(response.data.users);
       setTotal(response.data.total);
@@ -55,11 +60,11 @@ export const UserManagement = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [debouncedSearch, sortBy, sortOrder]);
 
   useEffect(() => {
     fetchUsers(page, pageSize);
-  }, [fetchUsers, page, pageSize]);
+  }, [fetchUsers, page, pageSize, debouncedSearch, sortBy, sortOrder]);
 
   const confirmRoleChange = async () => {
     if (!roleChangeTarget) return;
@@ -105,11 +110,13 @@ export const UserManagement = () => {
       title: "Email",
       dataIndex: "email",
       key: "email",
+      sorter: true,
     },
     {
       title: "Role",
       dataIndex: "role",
       key: "role",
+      sorter: true,
       render: (role: Role) => (
         <Tag color={ROLE_COLORS[role]}>{role.toUpperCase()}</Tag>
       ),
@@ -118,43 +125,48 @@ export const UserManagement = () => {
       title: "Joined",
       dataIndex: "createdAt",
       key: "createdAt",
+      sorter: true,
       render: (dateString: string) => new Date(dateString).toLocaleDateString(),
     },
-    {
-      title: "Actions",
-      key: "actions",
-      render: (_: any, record: User) => {
-        // Hide control completely if not allowed, or if this is the current user.
-        if (!canChangeRoles || record.id === currentUser?.id) {
-          return null;
-        }
-
-        return (
-          <Select
-            value={record.role}
-            onChange={(value) => {
-              if (value !== record.role) {
-                setRoleChangeTarget({
-                  userId: record.id,
-                  newRole: value,
-                  currentRole: record.role,
-                });
+    ...(canChangeRoles
+      ? [
+          {
+            title: "Actions",
+            key: "actions",
+            render: (_: any, record: User) => {
+              // Hide control if this is the current user.
+              if (record.id === currentUser?.id) {
+                return null;
               }
-            }}
-            style={{ width: 120 }}
-            options={[
-              { value: "owner", label: "Owner" },
-              { value: "admin", label: "Admin" },
-              { value: "editor", label: "Editor" },
-              { value: "viewer", label: "Viewer" },
-            ]}
-          />
-        );
-      },
-    },
+
+              return (
+                <Select
+                  value={record.role}
+                  onChange={(value) => {
+                    if (value !== record.role) {
+                      setRoleChangeTarget({
+                        userId: record.id,
+                        newRole: value,
+                        currentRole: record.role,
+                      });
+                    }
+                  }}
+                  style={{ width: 120 }}
+                  options={[
+                    { value: "owner", label: "Owner" },
+                    { value: "admin", label: "Admin" },
+                    { value: "editor", label: "Editor" },
+                    { value: "viewer", label: "Viewer" },
+                  ]}
+                />
+              );
+            },
+          },
+        ]
+      : []),
   ];
 
-  const hasOnlyOwner = total === 1;
+  const hasOnlyOwner = total === 1 && !debouncedSearch;
 
   return (
     <div className="flex flex-col gap-6">
@@ -162,14 +174,26 @@ export const UserManagement = () => {
         <Title level={2} style={{ margin: 0 }}>
           User Management
         </Title>
-        {canManageUsers && (
-          <Button
-            type="primary"
-            icon={<UserAddOutlined />}
-            onClick={() => setInviteModalOpen(true)}>
-            Invite User
-          </Button>
-        )}
+        <div className="flex gap-4">
+          <Input.Search
+            placeholder="Search by email..."
+            allowClear
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            style={{ width: 250 }}
+          />
+          {canManageUsers && (
+            <Button
+              type="primary"
+              icon={<UserAddOutlined />}
+              onClick={() => setInviteModalOpen(true)}>
+              Invite User
+            </Button>
+          )}
+        </div>
       </div>
 
       {!loading && hasOnlyOwner ? (
@@ -187,10 +211,17 @@ export const UserManagement = () => {
             current: page,
             pageSize,
             total,
-            onChange: (p, s) => {
-              setPage(p);
-              setPageSize(s);
-            },
+          }}
+          onChange={(pagination, filters, sorter: any) => {
+            setPage(pagination.current || 1);
+            setPageSize(pagination.pageSize || 10);
+            if (sorter.order) {
+              setSortBy(sorter.field as string);
+              setSortOrder(sorter.order === "ascend" ? "asc" : "desc");
+            } else {
+              setSortBy("createdAt");
+              setSortOrder("asc");
+            }
           }}
         />
       )}

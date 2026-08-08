@@ -54,7 +54,7 @@ export const Sidebar = () => {
   return (
     <Sider theme="dark" breakpoint="lg" collapsedWidth="0">
       <div className="flex h-full flex-col">
-        <div className="flex h-16 shrink-0 items-center text-white font-bold text-xl tracking-wider">
+        <div className="flex h-16 shrink-0 items-center text-white font-bold text-xl tracking-wider px-8">
           RMS
         </div>
 

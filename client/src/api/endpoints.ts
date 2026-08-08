@@ -13,4 +13,8 @@ export const API_ENDPOINTS = {
   ACCEPT_INVITE: "/auth/accept-invite",
   SWITCH_TENANT: "/auth/switch-tenant",
   INVITE_USER: "/users/invite",
+  FILES: "/files",
+  FILE_UPLOAD: "/files/upload",
+  FILE_DOWNLOAD: (id: string) => `/files/${id}/download`,
+  FILE_STATUS: (id: string) => `/files/${id}/status`,
 } as const;
