@@ -14,7 +14,7 @@ export async function findFileById(tenantId: string, fileId: string) {
 export async function updateFileStatus(
   fileId: string,
   status: FileStatus,
-  metadata?: any
+  metadata?: any,
 ) {
   const dataToUpdate: Prisma.FileUpdateInput = { status };
   if (metadata) {
@@ -33,23 +33,27 @@ export async function listFiles(
   filters?: { status?: FileStatus; type?: string; uploadedBy?: string },
   search?: string,
   sortBy: string = "createdAt",
-  sortOrder: "asc" | "desc" = "desc"
+  sortOrder: "asc" | "desc" = "desc",
 ) {
   const skip = (page - 1) * limit;
   const where: Prisma.FileWhereInput = { tenantId, deletedAt: null };
 
   if (filters?.status) where.status = filters.status;
   if (filters?.type) where.mimeType = { startsWith: filters.type }; // simple prefix match
-  
+  if (filters?.uploadedBy) {
+    where.uploadedBy = { email: { contains: filters.uploadedBy, mode: "insensitive" } };
+  }
+
   if (search) {
     where.originalName = { contains: search, mode: "insensitive" };
   }
 
   // Ensure sortBy is valid to prevent injection/errors
   const validSortColumns = ["originalName", "sizeBytes", "createdAt"];
-  const orderBy = validSortColumns.includes(sortBy)
-    ? { [sortBy]: sortOrder }
-    : { createdAt: "desc" };
+  const orderBy: Prisma.FileOrderByWithRelationInput =
+    validSortColumns.includes(sortBy)
+      ? { [sortBy]: sortOrder }
+      : { createdAt: "desc" };
 
   const [files, total] = await Promise.all([
     prisma.file.findMany({
@@ -62,6 +66,9 @@ export async function listFiles(
           orderBy: { createdAt: "desc" },
           take: 1,
         },
+        uploadedBy: {
+          select: { email: true }
+        }
       },
     }),
     prisma.file.count({ where }),

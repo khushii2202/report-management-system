@@ -11,7 +11,9 @@ export interface FileItem {
   createdAt: string;
   updatedAt: string;
   uploadedById: string;
+  thumbnailUrl?: string;
   jobs?: { id: string; status: string }[];
+  uploadedBy?: { email: string };
 }
 
 export interface ListFilesResponse {

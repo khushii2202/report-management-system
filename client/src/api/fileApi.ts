@@ -3,15 +3,15 @@ import { makeRequest } from "./makeRequest";
 import { ListFilesResponse } from "../types/file";
 
 export const fileApi = {
-  listFiles: async (page = 1, limit = 10, search?: string, sortBy?: string, sortOrder?: string, status?: string) => {
+  listFiles: async (page = 1, limit = 10, search?: string, sortBy?: string, sortOrder?: string, status?: string, type?: string, uploadedBy?: string) => {
     return makeRequest<{ data: ListFilesResponse }>({
       method: HTTP.GET,
       url: API_ENDPOINTS.FILES,
-      params: { page, limit, status, search, sortBy, sortOrder },
+      params: { page, limit, status, type, uploadedBy, search, sortBy, sortOrder },
     });
   },
 
-  uploadFile: async (file: File) => {
+  uploadFile: async (file: File, onUploadProgress?: (progressEvent: any) => void) => {
     const formData = new FormData();
     formData.append("file", file);
 
@@ -22,6 +22,7 @@ export const fileApi = {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      onUploadProgress,
     });
   },
 
