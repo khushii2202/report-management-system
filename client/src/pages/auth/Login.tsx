@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Form, Input, Button, Alert } from "antd";
 import { UserOutlined, LockOutlined } from "@ant-design/icons";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, Navigate } from "react-router-dom";
 import { ApiError } from "../../api/makeRequest";
 import { useAuthStore } from "../../store/authStore";
 import { useLoadingStore } from "../../store/loadingStore";
@@ -11,7 +11,12 @@ export const Login = () => {
 
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const loading = useLoadingStore((state) => state.isLoading);
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const onFinish = (values: any) => {
     setErrorMsg(null);

@@ -13,11 +13,10 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
 
-  const authRoutes = ['/auth/login', '/auth/register', '/auth/refresh'];
-  const isAuthRoute = config.url && authRoutes.some((route) => config.url?.includes(route));
+  const isAuthRoute = config.url?.startsWith('/auth/');
 
-  if (tenant?.id && !isAuthRoute) {
-    config.headers['X-Tenant-ID'] = tenant.id;
+  if (tenant?.tenantId && !isAuthRoute) {
+    config.headers['X-Tenant-ID'] = tenant.tenantId;
   }
 
   return config;

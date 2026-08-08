@@ -8,6 +8,8 @@ import {
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
+import { ROUTE_ACCESS } from "../../constants/permissions";
+import { Role } from "../../types/user";
 
 const { Sider } = Layout;
 
@@ -15,6 +17,7 @@ export const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const user = useAuthStore((state) => state.user);
 
   const menuItems = [
     {
@@ -37,7 +40,11 @@ export const Sidebar = () => {
       icon: <SettingOutlined />,
       label: "Settings",
     },
-  ];
+  ].filter((item) => {
+    if (!user) return false;
+    const allowedRoles = ROUTE_ACCESS[item.key];
+    return allowedRoles ? allowedRoles.includes(user.role as Role) : true;
+  });
 
   const handleLogout = () => {
     clearAuth();
@@ -47,7 +54,7 @@ export const Sidebar = () => {
   return (
     <Sider theme="dark" breakpoint="lg" collapsedWidth="0">
       <div className="flex h-full flex-col">
-        <div className="flex h-16 shrink-0 items-center justify-center text-white font-bold text-xl tracking-wider">
+        <div className="flex h-16 shrink-0 items-center text-white font-bold text-xl tracking-wider">
           RMS
         </div>
 

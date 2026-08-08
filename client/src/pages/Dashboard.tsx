@@ -18,10 +18,9 @@ export const Dashboard = () => {
               <Text>{user.email}</Text>
             </div>
             <div>
-              <Text strong>Tenant: </Text>
-              <Text>
-                {tenant?.name} ({tenant?.id})
-              </Text>
+              <Title level={4} style={{ margin: 0 }}>
+                {tenant?.tenantName} ({tenant?.tenantId})
+              </Title>
             </div>
             <div>
               <Text strong>Role: </Text>
