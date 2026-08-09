@@ -8,6 +8,7 @@ export const HTTP = Object.freeze({
 
 export const API_ENDPOINTS = {
   LOGIN: "/auth/login",
+  LOGOUT: "/auth/logout",
   REGISTER: "/auth/register",
   REFRESH: "/auth/refresh",
   ACCEPT_INVITE: "/auth/accept-invite",

@@ -16,7 +16,7 @@ const { Sider } = Layout;
 export const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
 
   const menuItems = [
@@ -46,8 +46,8 @@ export const Sidebar = () => {
     return allowedRoles ? allowedRoles.includes(user.role as Role) : true;
   });
 
-  const handleLogout = () => {
-    clearAuth();
+  const handleLogout = async () => {
+    await logout();
     message.success("Logged out successfully");
     navigate("/login");
   };

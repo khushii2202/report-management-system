@@ -48,7 +48,6 @@ async function issueTokenPair(user: {
 }
 
 export async function register(input: RegisterInput) {
-
   const slug = await uniqueSlug(input.tenantName, async (candidate) => {
     const tenant = await authRepo.findTenantBySlug(candidate);
     return tenant !== null;
@@ -143,6 +142,15 @@ export async function login(input: LoginInput) {
     refreshToken: tokens.refreshToken,
     accessibleTenants,
   };
+}
+
+export async function logout(refreshToken: string) {
+  if (!refreshToken) return;
+  const tokenHash = hashToken(refreshToken);
+  const stored = await authRepo.findRefreshTokenByHash(tokenHash);
+  if (stored) {
+    await authRepo.deleteRefreshToken(stored.id);
+  }
 }
 
 export async function refresh(refreshToken: string) {
@@ -245,7 +253,7 @@ export async function acceptInvite(input: AcceptInviteInput) {
 
 export async function switchTenant(tenantId: string, email: string) {
   const user = await authRepo.findUserByEmailAndTenant(email, tenantId);
-  
+
   if (!user) {
     throw new CustomError("Access denied to requested tenant", 403);
   }

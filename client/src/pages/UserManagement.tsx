@@ -1,5 +1,14 @@
 import { useEffect, useState, useCallback } from "react";
-import { Table, Typography, Tag, Button, Select, message, Empty, Input } from "antd";
+import {
+  Table,
+  Typography,
+  Tag,
+  Button,
+  Select,
+  message,
+  Empty,
+  Input,
+} from "antd";
 import { UserAddOutlined } from "@ant-design/icons";
 import { InviteUserModal } from "../components/users/InviteUserModal";
 import { ConfirmActionModal } from "../components/common/ConfirmActionModal";
@@ -45,22 +54,31 @@ export const UserManagement = () => {
     ? CAN_CHANGE_ROLES.includes(currentUser.role as Role)
     : false;
 
-  const fetchUsers = useCallback(async (currentPage: number, size: number) => {
-    setLoading(true);
-    try {
-      const response = await makeRequest<{ data: UsersListResponse }>({
-        method: "GET",
-        url: "/users",
-        params: { page: currentPage, limit: size, search: debouncedSearch, sortBy, sortOrder },
-      });
-      setUsers(response.data.users);
-      setTotal(response.data.total);
-    } catch (error: any) {
-      message.error(error.message || "Failed to load users");
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, sortBy, sortOrder]);
+  const fetchUsers = useCallback(
+    async (currentPage: number, size: number) => {
+      setLoading(true);
+      try {
+        const response = await makeRequest<{ data: UsersListResponse }>({
+          method: "GET",
+          url: "/users",
+          params: {
+            page: currentPage,
+            limit: size,
+            search: debouncedSearch,
+            sortBy,
+            sortOrder,
+          },
+        });
+        setUsers(response.data.users);
+        setTotal(response.data.total);
+      } catch (error: any) {
+        message.error(error.message || "Failed to load users");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [debouncedSearch, sortBy, sortOrder],
+  );
 
   useEffect(() => {
     fetchUsers(page, pageSize);
@@ -206,6 +224,7 @@ export const UserManagement = () => {
           columns={columns}
           dataSource={users}
           rowKey="id"
+          scroll={{ x: "max-content", y: "calc(100vh - 400px)" }}
           loading={loading}
           pagination={{
             current: page,

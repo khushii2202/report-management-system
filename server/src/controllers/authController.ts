@@ -1,7 +1,11 @@
 import { Request, Response } from "express";
 import CustomError from "../models/CustomError";
 import { sendSuccess } from "../helpers/defaultResponseHelper";
-import { setRefreshTokenCookie, REFRESH_COOKIE } from "../helpers/cookieHelper";
+import {
+  setRefreshTokenCookie,
+  clearRefreshTokenCookie,
+  REFRESH_COOKIE,
+} from "../helpers/cookieHelper";
 import * as authService from "../services/auth.service";
 import {
   registerSchema,
@@ -68,9 +72,12 @@ export async function refresh(req: Request, res: Response): Promise<Response> {
   });
 }
 
-export async function switchTenant(req: Request, res: Response): Promise<Response> {
+export async function switchTenant(
+  req: Request,
+  res: Response,
+): Promise<Response> {
   const { tenantId } = req.body;
-  
+
   if (!tenantId || typeof tenantId !== "string") {
     throw new CustomError("Valid tenantId is required", 400);
   }
@@ -105,6 +112,17 @@ export async function acceptInvite(
     "Invite accepted successfully",
     201,
   );
+}
+
+export async function logout(req: Request, res: Response): Promise<Response> {
+  const token = req.cookies.refreshToken;
+  if (token) {
+    await authService.logout(token);
+  }
+  clearRefreshTokenCookie(res);
+  // Fallback clear for root path in case browser has a stale cookie
+  res.clearCookie("refreshToken", { path: "/" });
+  return sendSuccess(res, null, "Logged out successfully");
 }
 
 export const registerValidators = registerSchema;

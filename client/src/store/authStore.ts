@@ -16,10 +16,15 @@ interface AuthState {
   accessibleTenants: AccessibleTenant[];
   accessToken: string | null;
   isAuthenticated: boolean;
-  setAuth: (user: User, accessToken: string, accessibleTenants: AccessibleTenant[]) => void;
+  setAuth: (
+    user: User,
+    accessToken: string,
+    accessibleTenants: AccessibleTenant[],
+  ) => void;
   clearAuth: () => void;
 
   // Async actions
+  logout: () => Promise<void>;
   login: (payload: ActionPayload<any>) => Promise<void>;
   register: (payload: ActionPayload<any>) => Promise<void>;
   refresh: (payload: ActionPayload<void>) => Promise<void>;
@@ -35,8 +40,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
 
   setAuth: (user, accessToken, accessibleTenants = []) => {
-    const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-    set({ user, accessToken, tenant, accessibleTenants, isAuthenticated: true });
+    const tenant =
+      accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+    set({
+      user,
+      accessToken,
+      tenant,
+      accessibleTenants,
+      isAuthenticated: true,
+    });
   },
   clearAuth: () =>
     set({
@@ -46,6 +58,25 @@ export const useAuthStore = create<AuthState>((set) => ({
       accessToken: null,
       isAuthenticated: false,
     }),
+
+  logout: async () => {
+    try {
+      await makeRequest({
+        method: HTTP.POST,
+        url: API_ENDPOINTS.LOGOUT,
+      });
+    } catch (error) {
+      console.error("Logout request failed", error);
+    } finally {
+      set({
+        user: null,
+        tenant: null,
+        accessibleTenants: [],
+        accessToken: null,
+        isAuthenticated: false,
+      });
+    }
+  },
 
   login: async ({ data, successCallback, errorCallback }) => {
     useLoadingStore.getState().setLoading(true);
@@ -57,8 +88,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
 
       const { user, accessToken, accessibleTenants } = response.data;
-      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+      const tenant =
+        accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({
+        user,
+        accessToken,
+        tenant,
+        accessibleTenants: accessibleTenants || [],
+        isAuthenticated: true,
+      });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -78,8 +116,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
 
       const { user, accessToken, accessibleTenants } = response.data;
-      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+      const tenant =
+        accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({
+        user,
+        accessToken,
+        tenant,
+        accessibleTenants: accessibleTenants || [],
+        isAuthenticated: true,
+      });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -98,8 +143,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
 
       const { user, accessToken, accessibleTenants } = response.data;
-      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+      const tenant =
+        accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({
+        user,
+        accessToken,
+        tenant,
+        accessibleTenants: accessibleTenants || [],
+        isAuthenticated: true,
+      });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -117,8 +169,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
 
       const { user, accessToken, accessibleTenants } = response.data;
-      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+      const tenant =
+        accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({
+        user,
+        accessToken,
+        tenant,
+        accessibleTenants: accessibleTenants || [],
+        isAuthenticated: true,
+      });
 
       if (successCallback) successCallback();
     } catch (error) {
@@ -138,8 +197,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
 
       const { user, accessToken, accessibleTenants } = response.data;
-      const tenant = accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
-      set({ user, accessToken, tenant, accessibleTenants: accessibleTenants || [], isAuthenticated: true });
+      const tenant =
+        accessibleTenants.find((t) => t.tenantId === user.tenantId) || null;
+      set({
+        user,
+        accessToken,
+        tenant,
+        accessibleTenants: accessibleTenants || [],
+        isAuthenticated: true,
+      });
 
       if (successCallback) successCallback();
     } catch (error) {

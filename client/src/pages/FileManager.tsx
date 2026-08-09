@@ -386,7 +386,7 @@ export const FileManager = () => {
           dataSource={files}
           columns={columns}
           rowKey="id"
-          scroll={{ x: "max-content" }}
+          scroll={{ x: "max-content", y: "calc(100vh - 400px)" }}
           loading={loading}
           pagination={{
             current: currentPage,
