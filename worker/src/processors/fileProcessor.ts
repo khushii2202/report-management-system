@@ -6,6 +6,7 @@ import {
   S3Client,
   GetObjectCommand,
   PutObjectCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import pdfParse from "pdf-parse";
 import sharp from "sharp";
@@ -36,7 +37,25 @@ interface FileProcessJob {
   userId: string;
 }
 
-export default async function fileProcessor(job: Job<FileProcessJob>) {
+export default async function fileProcessor(job: Job<any>) {
+  if (job.name === "cleanup-file") {
+    const { s3Key } = job.data;
+    console.log(`Cleaning up file ${s3Key} from S3...`);
+    try {
+      await s3Client.send(
+        new DeleteObjectCommand({
+          Bucket: process.env.S3_BUCKET_NAME || "rms-uploads",
+          Key: s3Key,
+        }),
+      );
+      console.log(`Successfully deleted ${s3Key} from S3.`);
+    } catch (err) {
+      console.error(`Failed to delete ${s3Key} from S3:`, err);
+      throw err;
+    }
+    return;
+  }
+
   const { tenantId, fileId, jobId, userId } = job.data;
   console.log(`Processing job ${jobId} for file ${fileId}...`);
 
@@ -52,6 +71,13 @@ export default async function fileProcessor(job: Job<FileProcessJob>) {
         data: { status: FileStatus.processing },
       }),
     ]);
+
+    // Notify client that processing has started
+    socket.emit("worker:fileProcessed", {
+      userId,
+      fileId,
+      status: "processing",
+    });
 
     const file = await prisma.file.findUnique({ where: { id: fileId } });
     if (!file) throw new Error("File not found in database");

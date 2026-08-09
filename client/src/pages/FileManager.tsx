@@ -42,6 +42,7 @@ export const FileManager = () => {
   const [isUploadModalVisible, setIsUploadModalVisible] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Pagination & Sorting & Search
   const [currentPage, setCurrentPage] = useState(1);
@@ -100,6 +101,7 @@ export const FileManager = () => {
     filterStatus,
     filterType,
     debouncedUploadedBy,
+    refreshKey,
   ]);
 
   // Listen for socket events to update file statuses in real-time
@@ -126,6 +128,7 @@ export const FileManager = () => {
 
       if (data.status === "processed") {
         message.success("A file has finished processing!");
+        setRefreshKey((prev) => prev + 1);
       } else if (data.status === "failed") {
         message.error("A file failed to process.");
       }
@@ -214,11 +217,18 @@ export const FileManager = () => {
                 height: 40,
                 objectFit: "cover",
                 borderRadius: 4,
+                cursor: "pointer",
               }}
+              onClick={() => handleDownload(record.id)}
             />
           );
         }
-        return <FileTextOutlined style={{ fontSize: 24, color: "#bfbfbf" }} />;
+        return (
+          <FileTextOutlined
+            style={{ fontSize: 24, color: "#bfbfbf", cursor: "pointer" }}
+            onClick={() => handleDownload(record.id)}
+          />
+        );
       },
     },
     {
