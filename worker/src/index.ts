@@ -4,7 +4,7 @@ import Redis from "ioredis";
 import { Worker } from "bullmq";
 import fileProcessor from "./processors/fileProcessor";
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+dotenv.config();
 
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 

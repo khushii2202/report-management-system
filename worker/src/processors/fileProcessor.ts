@@ -2,7 +2,6 @@ import { Job } from "bullmq";
 import { PrismaClient, JobStatus, FileStatus } from "@prisma/client";
 import { io } from "socket.io-client";
 import * as dotenv from "dotenv";
-import path from "path";
 import {
   S3Client,
   GetObjectCommand,
@@ -12,7 +11,7 @@ import pdfParse from "pdf-parse";
 import sharp from "sharp";
 
 // Initialize env and Prisma inside worker context
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+dotenv.config();
 const prisma = new PrismaClient();
 
 // Connect a socket client to the main API server to emit events

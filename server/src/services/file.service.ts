@@ -65,10 +65,18 @@ export async function listFiles(
   filters?: { status?: FileStatus; type?: string; uploadedBy?: string },
   search?: string,
   sortBy: string = "createdAt",
-  sortOrder: "asc" | "desc" = "desc"
+  sortOrder: "asc" | "desc" = "desc",
 ) {
-  const result = await fileRepo.listFiles(tenantId, page, limit, filters, search, sortBy, sortOrder);
-  
+  const result = await fileRepo.listFiles(
+    tenantId,
+    page,
+    limit,
+    filters,
+    search,
+    sortBy,
+    sortOrder,
+  );
+
   const client = getS3Client();
   const bucketName = config.aws.s3BucketName;
 
@@ -83,7 +91,7 @@ export async function listFiles(
         thumbnailUrl = await getSignedUrl(client, command, { expiresIn: 900 });
       }
       return { ...file, thumbnailUrl };
-    })
+    }),
   );
 
   return result;

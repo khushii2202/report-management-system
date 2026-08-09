@@ -1,4 +1,4 @@
-import { Layout, Menu, Button } from "antd";
+import { Layout, Menu, Button, message } from "antd";
 import {
   DashboardOutlined,
   FolderOutlined,
@@ -48,6 +48,7 @@ export const Sidebar = () => {
 
   const handleLogout = () => {
     clearAuth();
+    message.success("Logged out successfully");
     navigate("/login");
   };
 

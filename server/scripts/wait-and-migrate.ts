@@ -2,7 +2,7 @@ import { execSync } from "child_process";
 import path from "path";
 import dotenv from "dotenv";
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+dotenv.config();
 
 const MAX_RETRIES = 30;
 const RETRY_DELAY_MS = 2000;
@@ -24,7 +24,7 @@ async function waitForDatabase(): Promise<void> {
       return;
     } catch {
       console.log(
-        `Waiting for Postgres... (attempt ${attempt}/${MAX_RETRIES})`
+        `Waiting for Postgres... (attempt ${attempt}/${MAX_RETRIES})`,
       );
       await sleep(RETRY_DELAY_MS);
     }

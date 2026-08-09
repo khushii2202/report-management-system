@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Form, Input, Button, Alert } from "antd";
+import { Form, Input, Button, Alert, message } from "antd";
 import { UserOutlined, LockOutlined } from "@ant-design/icons";
 import { useNavigate, Link, Navigate } from "react-router-dom";
 import { ApiError } from "../../api/makeRequest";
@@ -23,11 +23,14 @@ export const Login = () => {
     login({
       data: values,
       successCallback: () => {
+        message.success("Logged in successfully");
         navigate("/dashboard");
       },
       errorCallback: (err: any) => {
         const apiError = err as ApiError;
-        setErrorMsg(apiError.message || "Login failed. Please try again.");
+        const msg = apiError.message || "Login failed. Please try again.";
+        setErrorMsg(msg);
+        message.error(msg);
       },
     });
   };

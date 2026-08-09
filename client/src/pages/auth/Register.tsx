@@ -1,14 +1,14 @@
-import { useState } from 'react';
-import { Form, Input, Button, Alert } from 'antd';
-import { UserOutlined, LockOutlined, BankOutlined } from '@ant-design/icons';
-import { useNavigate, Link, Navigate } from 'react-router-dom';
-import { ApiError } from '../../api/makeRequest';
-import { useAuthStore } from '../../store/authStore';
-import { useLoadingStore } from '../../store/loadingStore';
+import { useState } from "react";
+import { Form, Input, Button, Alert, message } from "antd";
+import { UserOutlined, LockOutlined, BankOutlined } from "@ant-design/icons";
+import { useNavigate, Link, Navigate } from "react-router-dom";
+import { ApiError } from "../../api/makeRequest";
+import { useAuthStore } from "../../store/authStore";
+import { useLoadingStore } from "../../store/loadingStore";
 
 export const Register = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  
+
   const navigate = useNavigate();
   const register = useAuthStore((state) => state.register);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -27,12 +27,16 @@ export const Register = () => {
         password: values.password,
       },
       successCallback: () => {
-        navigate('/dashboard');
+        message.success("Registered successfully");
+        navigate("/dashboard");
       },
       errorCallback: (err: any) => {
         const apiError = err as ApiError;
-        setErrorMsg(apiError.message || 'Registration failed. Please try again.');
-      }
+        const msg =
+          apiError.message || "Registration failed. Please try again.";
+        setErrorMsg(msg);
+        message.error(msg);
+      },
     });
   };
 
@@ -44,61 +48,80 @@ export const Register = () => {
             Register new tenant
           </h2>
         </div>
-        
-        {errorMsg && <Alert message={errorMsg} type="error" showIcon className="mb-4" />}
+
+        {errorMsg && (
+          <Alert message={errorMsg} type="error" showIcon className="mb-4" />
+        )}
 
         <Form
           name="register"
           onFinish={onFinish}
           size="large"
-          layout="vertical"
-        >
+          layout="vertical">
           <Form.Item
             name="tenantName"
-            rules={[{ required: true, message: 'Please input your Organization Name!' }]}
-          >
-            <Input prefix={<BankOutlined />} placeholder="Organization / Tenant Name" />
+            rules={[
+              {
+                required: true,
+                message: "Please input your Organization Name!",
+              },
+            ]}>
+            <Input
+              prefix={<BankOutlined />}
+              placeholder="Organization / Tenant Name"
+            />
           </Form.Item>
 
           <Form.Item
             name="email"
             rules={[
-              { required: true, message: 'Please input your Email!' },
-              { type: 'email', message: 'Please enter a valid email!' }
-            ]}
-          >
+              { required: true, message: "Please input your Email!" },
+              { type: "email", message: "Please enter a valid email!" },
+            ]}>
             <Input prefix={<UserOutlined />} placeholder="Email" />
           </Form.Item>
 
           <Form.Item
             name="password"
-            rules={[{ required: true, message: 'Please input your Password!' }, { min: 8, message: 'Password must be at least 8 characters' }]}
-            hasFeedback
-          >
+            rules={[
+              { required: true, message: "Please input your Password!" },
+              { min: 8, message: "Password must be at least 8 characters" },
+            ]}
+            hasFeedback>
             <Input.Password prefix={<LockOutlined />} placeholder="Password" />
           </Form.Item>
 
           <Form.Item
             name="confirmPassword"
-            dependencies={['password']}
+            dependencies={["password"]}
             hasFeedback
             rules={[
-              { required: true, message: 'Please confirm your password!' },
+              { required: true, message: "Please confirm your password!" },
               ({ getFieldValue }) => ({
                 validator(_, value) {
-                  if (!value || getFieldValue('password') === value) {
+                  if (!value || getFieldValue("password") === value) {
                     return Promise.resolve();
                   }
-                  return Promise.reject(new Error('The new password that you entered do not match!'));
+                  return Promise.reject(
+                    new Error(
+                      "The new password that you entered do not match!",
+                    ),
+                  );
                 },
               }),
-            ]}
-          >
-            <Input.Password prefix={<LockOutlined />} placeholder="Confirm Password" />
+            ]}>
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="Confirm Password"
+            />
           </Form.Item>
 
           <Form.Item>
-            <Button type="primary" htmlType="submit" className="w-full" loading={loading}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              className="w-full"
+              loading={loading}>
               Register
             </Button>
           </Form.Item>

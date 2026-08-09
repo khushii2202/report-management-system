@@ -43,7 +43,8 @@ Role-based access control is enforced at the API level. We implemented a `requir
 Since user roles are stored in the database and tied to the tenant, the middleware inspects `req.user.role` (populated by the auth middleware) and compares it against the allowed roles for the specific endpoint. If the role is insufficient, a 403 Forbidden is returned.
 
 **Key RBAC Implementation Decisions:**
-- **Admin Limitations:** Although the specification states Admins can "Manage Users", we strictly define this as the ability to *list* (`GET /users`) and *invite* (`POST /users/invite`) users. The ability to *change* an existing user's role (`PATCH /users/:id/role`) is strictly restricted to the **Owner**.
+
+- **Admin Limitations:** Although the specification states Admins can "Manage Users", we strictly define this as the ability to _list_ (`GET /users`) and _invite_ (`POST /users/invite`) users. The ability to _change_ an existing user's role (`PATCH /users/:id/role`) is strictly restricted to the **Owner**.
 - **Single-Owner-Transfer Model:** A tenant must always have exactly one Owner. To handle ownership changes safely, we built a dedicated `POST /users/:id/transfer-ownership` endpoint wrapped in a Prisma transaction. This atomically demotes the current acting Owner to Admin and promotes the target user to Owner, preventing edge cases where a tenant might end up with zero or multiple Owners.
 
 ### Postgres Index Justifications
@@ -76,7 +77,9 @@ To optimize tenant-scoped queries, we employ the following compound indexes:
 The BullMQ worker runs as a **separate process** (`worker/`) from the Express API (`server/`). This keeps the API responsive and allows independent scaling/restart of file-processing workers.
 
 ### Additional Implemented Features
+
 Beyond the core assignment specifications, the following features have been built to enhance performance and UX:
+
 - **Debounced Server-Side Searching**: Case-insensitive substring searching (`contains`, `mode: "insensitive"`) is implemented across Users and Files, debounced by 500ms on the frontend to protect API rate limits.
 - **Dynamic Server-Side Sorting**: All tables support clickable column headers to trigger paginated, database-level sorting (e.g., sorting files by size or users by joined date). The backend enforces an explicit column whitelist to prevent SQL injection.
 - **React Strict Mode Disabled**: Removed double-firing in development to prevent duplicate API requests and unnecessary re-renders.
@@ -97,10 +100,16 @@ Beyond the core assignment specifications, the following features have been buil
 git clone <repo-url> report-management-system
 cd report-management-system
 
-# 2. Copy environment file (required — docker-compose fails loudly without it)
-cp .env.example .env
+# 2. Configure environment variables for all components
+# Each component (root, server, worker, client) requires its own .env file.
+# Copy the provided example env files to their active locations:
+cp .env.example .env                  # Infrastructure (Docker Compose)
+cp server/.env.example server/.env    # API Server
+cp worker/.env.example worker/.env    # Background Worker
+cp client/.env.example client/.env    # Frontend Client
 
 # 3. Start backing services
+# Note: If you skip this step, you will get an `[ioredis] ECONNREFUSED` error later.
 docker-compose up -d
 
 # 4. Install dependencies
@@ -108,11 +117,12 @@ cd server && npm install
 cd ../worker && npm install
 cd ../client && npm install
 
-# 5. Run database migrations (waits for Postgres to be ready)
+# 5. Run database migrations and generate Prisma clients
 cd ../server && npm run db:migrate
+cd ../worker && npx prisma generate
 
 # 6. Start the API server
-npm run dev
+cd ../server && npm run dev
 
 # 7. In separate terminals, start the Worker and Client:
 cd worker && npm run dev    # BullMQ worker
@@ -128,11 +138,13 @@ Verify:
 ### Seed Credentials
 
 To explore the running app with predefined users, run the seed script:
+
 ```bash
 cd server && npm run db:seed
 ```
 
 This creates an `Acme Corp` tenant with the following accounts (all use the password `Password123!`):
+
 - `owner@acme.com` (Owner)
 - `admin@acme.com` (Admin)
 - `editor@acme.com` (Editor)
